@@ -1,5 +1,19 @@
 # Changelog
 
+## obsidian 0.2.0
+
+Obsidian version: `0.2.0`
+
+- Update Obsidian to [v0.2.0](https://github.com/kobblestoneio/obsidian/blob/main/CHANGELOG.md#v020): providers for
+  routes from files, URLs, Kubernetes Services, Docker and Kobblestone Routes.
+- Add `providers`: Obsidian's providers config, in priority order. Pods restart when it changes.
+- Add `files`: documents for `file` providers, mounted at `/etc/obsidian/files`; changes reach the pods without a
+  restart.
+- Add `rbac.create` (default `true`): Roles, or a ClusterRole, for the `kubernetes` and `kobblestone` providers. The
+  service account token is mounted automatically when one of them is configured.
+- Rendering fails when `routes`, `defaultRoute` or `webhooks` are set without the `api` provider in `providers`.
+- Without `providers`, the chart renders as 0.1.0 apart from the image.
+
 ## obsidian 0.1.0
 
 Obsidian version: `0.1.0`

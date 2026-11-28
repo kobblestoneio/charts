@@ -49,7 +49,56 @@ curl -X PUT localhost:8080/api/v1/routes/srv3.example.com -d '{"backend": "srv3.
 ```
 
 Routes added through the API are kept in memory only: after a restart, a pod starts from the values again. With more than
-one replica, an API call reaches only one of the pods, so use more than one replica only with routes from values.
+one replica, an API call reaches only one of the pods, so use more than one replica only with routes from values or
+[providers](#providers).
+
+## Providers
+
+[Providers](https://github.com/kobblestoneio/obsidian/blob/main/docs/providers.md) let Obsidian take routes from where
+they live: a file, a URL, annotated Kubernetes Services, or Kobblestone `Route`s. Every replica reads the same routes,
+and they survive restarts. List them in `providers`, in priority order (the first one claiming a hostname wins):
+
+```yaml
+providers:
+  - type: api                  # keeps routes, defaultRoute, webhooks and the REST API working
+  - name: gitops
+    type: file
+    file:
+      path: /etc/obsidian/files/routes.json
+  - name: public
+    type: kubernetes
+    kubernetes:
+      instance: public
+      namespaces: [minecraft]
+files:
+  routes.json:
+    routes:
+      srv1.example.com: srv1.minecraft.svc.cluster.local:25565
+```
+
+- `providers` becomes Obsidian's providers config. Changing it rolls the pods, since Obsidian reads it at startup.
+- `files` holds the documents for `file` providers, mounted at `/etc/obsidian/files/<name>`. Changing them does **not**
+  restart the pods: Obsidian picks the change up once the kubelet has updated the mounted ConfigMap, usually within a
+  minute or two.
+- With `rbac.create` (the default), the chart creates what the providers need to read the Kubernetes API: for a
+  `kubernetes` provider a Role on Services in each of its `namespaces`, or a ClusterRole without them, and for a
+  `kobblestone` provider a Role on `routes.kobblestone.io` in its namespace (default: the release's). The service
+  account token is mounted automatically for both.
+- `routes`, `defaultRoute` and `webhooks` belong to the `api` provider. Without `{type: api}` in `providers`, the chart
+  refuses to render them, and the REST API is read-only.
+
+With a `kobblestone` provider, Obsidian routes the `Route`s of a Kobblestone `Router`:
+
+```yaml
+providers:
+  - type: kobblestone
+    kobblestone:
+      router: my-router
+```
+
+Install the release in the Router's namespace, or set `kobblestone.namespace`. Note that the servers Kobblestone runs
+only accept connections from Kobblestone's own Routers, Networks and Bots, so this Obsidian can read the Routes but
+players can't reach those servers through it.
 
 ## Autoscaling
 

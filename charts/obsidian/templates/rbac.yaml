@@ -1,0 +1,103 @@
+{{- if .Values.rbac.create }}
+{{- $root := . }}
+{{- $sa := include "obsidian.serviceAccountName" . }}
+{{- range $p := .Values.providers }}
+{{- $name := include "obsidian.providerRBACName" (dict "root" $root "provider" $p) }}
+{{- if eq $p.type "kobblestone" }}
+{{- $ns := dig "kobblestone" "namespace" "" $p | default $root.Release.Namespace }}
+---
+# Provider {{ $p.name | default $p.type }}: Kobblestone Routes in {{ $ns }}.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "obsidian.labels" $root | nindent 4 }}
+rules:
+  - apiGroups: ["kobblestone.io"]
+    resources: ["routes"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "obsidian.labels" $root | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $sa }}
+    namespace: {{ $root.Release.Namespace }}
+{{- else if eq $p.type "kubernetes" }}
+{{- $namespaces := dig "kubernetes" "namespaces" list $p }}
+{{- if $namespaces }}
+{{- range $ns := $namespaces }}
+---
+# Provider {{ $p.name | default $p.type }}: Services in {{ $ns }}.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "obsidian.labels" $root | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "obsidian.labels" $root | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $sa }}
+    namespace: {{ $root.Release.Namespace }}
+{{- end }}
+{{- else }}
+{{- $clusterName := printf "%s-%s" $root.Release.Namespace $name | trunc 63 | trimSuffix "-" }}
+---
+# Provider {{ $p.name | default $p.type }}: Services in all namespaces.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $clusterName }}
+  labels:
+    {{- include "obsidian.labels" $root | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $clusterName }}
+  labels:
+    {{- include "obsidian.labels" $root | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $clusterName }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $sa }}
+    namespace: {{ $root.Release.Namespace }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -26,10 +26,15 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       {{- $checksum := and .Values.webhooks (not .Values.webhooksExistingSecret) }}
-      {{- if or $checksum .Values.podAnnotations }}
+      {{- if or $checksum .Values.providers .Values.podAnnotations }}
       annotations:
         {{- if $checksum }}
         checksum/webhooks: {{ include (print $.Template.BasePath "/secret-webhooks.yaml") . | sha256sum }}
+        {{- end }}
+        {{- if .Values.providers }}
+        # Obsidian reads the providers config only at startup. The files for file providers are not part of the
+        # checksum: Obsidian picks their changes up while it runs.
+        checksum/providers: {{ dict "providers" .Values.providers | toJson | sha256sum }}
         {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
@@ -37,7 +42,7 @@ spec:
       {{- end }}
     spec:
       serviceAccountName: {{ include "obsidian.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
+      automountServiceAccountToken: {{ include "obsidian.automountToken" . }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -74,6 +79,9 @@ spec:
             {{- end }}
             {{- if $webhooksSecret }}
             - --webhooks-file=/etc/obsidian/webhooks/webhooks.json
+            {{- end }}
+            {{- if .Values.providers }}
+            - --providers-config=/etc/obsidian/providers/providers.json
             {{- end }}
             {{- if .Values.proxyProtocol.receive }}
             - --receive-proxy-protocol
@@ -125,6 +133,17 @@ spec:
               mountPath: /etc/obsidian/webhooks
               readOnly: true
             {{- end }}
+            {{- if .Values.providers }}
+            - name: providers
+              mountPath: /etc/obsidian/providers
+              readOnly: true
+            {{- end }}
+            {{- if .Values.files }}
+            # A directory mount, not subPath, so ConfigMap updates reach the files.
+            - name: files
+              mountPath: /etc/obsidian/files
+              readOnly: true
+            {{- end }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -148,6 +167,16 @@ spec:
             items:
               - key: webhooks.json
                 path: webhooks.json
+        {{- end }}
+        {{- if .Values.providers }}
+        - name: providers
+          configMap:
+            name: {{ include "obsidian.fullname" . }}-providers
+        {{- end }}
+        {{- if .Values.files }}
+        - name: files
+          configMap:
+            name: {{ include "obsidian.fullname" . }}-files
         {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}

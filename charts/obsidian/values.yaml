@@ -29,6 +29,40 @@ routes: {}
 # -- Backend for players whose hostname has no route. Without it, those connections are closed.
 defaultRoute: ""
 
+# -- Where routes come from, in priority order (the first provider claiming a hostname wins), as in Obsidian's
+# providers config. Empty: only the api provider, i.e. `routes`, `defaultRoute`, `webhooks` and the REST API.
+# `routes`, `defaultRoute` and `webhooks` belong to the api provider, so list `{type: api}` to keep them.
+# See https://github.com/kobblestoneio/obsidian/blob/main/docs/providers.md
+providers: []
+#  - type: api
+#  - name: gitops
+#    type: file
+#    file:
+#      path: /etc/obsidian/files/routes.json   # from `files` below
+#  - name: public
+#    type: kubernetes
+#    kubernetes:
+#      instance: public
+#      namespaces: [minecraft]
+#  - name: routes
+#    type: kobblestone
+#    kobblestone:
+#      router: my-router
+#      namespace: minecraft
+
+# -- Documents for file providers, mounted at /etc/obsidian/files/<name>. Obsidian picks up changes while it runs,
+# without a restart (after the kubelet updated the ConfigMap, usually within a minute).
+files: {}
+#  routes.json:
+#    routes:
+#      srv1.example.com: srv1.minecraft.svc.cluster.local:25565
+#    default: srv3.minecraft.svc.cluster.local:25565
+
+rbac:
+  # -- Create the Roles (or a ClusterRole) the kubernetes and kobblestone providers need: get, list and watch on
+  # Services in their namespaces (all namespaces: a ClusterRole), or on Kobblestone Routes in their namespace.
+  create: true
+
 api:
   # -- Port of the REST API, `/metrics` and `/healthz`. The API is always enabled: the probes use `/healthz`.
   port: 8080
@@ -142,11 +176,12 @@ podDisruptionBudget:
   # maxUnavailable: 1
 
 serviceAccount:
-  # -- Create a ServiceAccount. Obsidian does not use the Kubernetes API.
+  # -- Create a ServiceAccount. It is used for the Kubernetes API by the kubernetes and kobblestone providers.
   create: true
   # -- Name of the ServiceAccount. Generated from the full name if empty.
   name: ""
   annotations: {}
+  # -- Mount the service account token. Always on with a kubernetes or kobblestone provider, which need it.
   automount: false
 
 resources:

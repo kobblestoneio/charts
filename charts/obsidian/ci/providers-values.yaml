@@ -1,0 +1,15 @@
+# Values for chart-testing: providers with a file from `files` and Services in all namespaces (a ClusterRole).
+service:
+  type: ClusterIP
+providers:
+  - type: api
+  - name: gitops
+    type: file
+    file:
+      path: /etc/obsidian/files/routes.json
+  - name: services
+    type: kubernetes
+files:
+  routes.json:
+    routes:
+      srv1.example.com: srv1.default.svc.cluster.local:25565

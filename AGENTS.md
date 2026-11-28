@@ -9,7 +9,12 @@ Obsidian (`github.com/kobblestoneio/obsidian`, a Minecraft router), in `charts/o
 - Obsidian is configured by flags only; `templates/deployment.yaml` builds them from values. Flag reference:
   `docs/configuration.md` in the obsidian repo. The API (`--api-binding`) is always on, since the probes use `/healthz`.
 - The image runs as the `haproxy` user (uid 99) and needs writable `/run/obsidian` (emptyDir) for its generated config.
+- `providers` is passed through as Obsidian's `--providers-config` (ConfigMap `<fullname>-providers`, with a checksum
+  annotation so pods restart); `files` is a separate ConfigMap without checksum, since Obsidian reloads those files
+  itself. `templates/rbac.yaml` derives Roles/ClusterRoles from the `kubernetes` and `kobblestone` providers.
 - `ci/default-values.yaml` uses a `ClusterIP` Service: kind has no load balancer, and `ct install` waits for one.
+  `ci/providers-values.yaml` covers providers (api, file from `files`, kubernetes with a ClusterRole); a `kobblestone`
+  provider can't be tested in kind, which has no Kobblestone CRDs.
   CI pulls `ghcr.io/kobblestoneio/obsidian:<appVersion>`, so that image must be published before the chart PR.
 
 ## CRDs and RBAC (kobblestone chart)

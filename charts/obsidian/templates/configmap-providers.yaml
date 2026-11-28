@@ -1,0 +1,28 @@
+{{- include "obsidian.validateProviders" . }}
+{{- if .Values.providers }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "obsidian.fullname" . }}-providers
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "obsidian.labels" . | nindent 4 }}
+data:
+  # Obsidian reads this at startup; the pods restart when it changes (checksum/providers).
+  providers.json: {{ dict "providers" .Values.providers | toJson | quote }}
+{{- end }}
+{{- if .Values.files }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "obsidian.fullname" . }}-files
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "obsidian.labels" . | nindent 4 }}
+data:
+  # Documents for file providers, mounted at /etc/obsidian/files. Changes reach the pods without a restart.
+  {{- range $name, $doc := .Values.files }}
+  {{ $name }}: {{ $doc | toJson | quote }}
+  {{- end }}
+{{- end }}
