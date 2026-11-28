@@ -20,11 +20,11 @@ imagePullSecrets: []
 replicaCount: 1
 
 # -- Routes as `hostname: backend`. A backend is `host[:port]` (port 25565 by default). Use fully qualified names for
-# Services, e.g. `survival.minecraft.svc.cluster.local`: search domains are not applied. Changing routes here restarts
+# Services, e.g. `srv1.minecraft.svc.cluster.local`: search domains are not applied. Changing routes here restarts
 # the pods; to change routes without a restart, use the REST API.
 routes: {}
-#  survival.example.com: survival.minecraft.svc.cluster.local:25565
-#  creative.example.com: creative.minecraft.svc.cluster.local:25565
+#  srv1.example.com: srv1.minecraft.svc.cluster.local:25565
+#  srv2.example.com: srv2.minecraft.svc.cluster.local:25565
 
 # -- Backend for players whose hostname has no route. Without it, those connections are closed.
 defaultRoute: ""

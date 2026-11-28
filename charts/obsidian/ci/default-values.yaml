@@ -2,8 +2,8 @@
 service:
   type: ClusterIP
 routes:
-  survival.example.com: survival.default.svc.cluster.local:25565
-defaultRoute: lobby.default.svc.cluster.local:25565
+  srv1.example.com: srv1.default.svc.cluster.local:25565
+defaultRoute: srv3.default.svc.cluster.local:25565
 api:
   auth:
     enabled: true

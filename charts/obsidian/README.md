@@ -12,9 +12,9 @@ HAProxy; routes come from the chart's values and can be changed at runtime throu
 ```yaml
 # values.yaml
 routes:
-  survival.example.com: survival.minecraft.svc.cluster.local:25565
-  creative.example.com: creative.minecraft.svc.cluster.local:25565
-defaultRoute: lobby.minecraft.svc.cluster.local:25565
+  srv1.example.com: srv1.minecraft.svc.cluster.local:25565
+  srv2.example.com: srv2.minecraft.svc.cluster.local:25565
+defaultRoute: srv3.minecraft.svc.cluster.local:25565
 ```
 
 ```sh
@@ -45,7 +45,7 @@ To change routes without a restart, use the REST API on the `<release>-api` Serv
 
 ```sh
 kubectl -n obsidian port-forward deploy/obsidian-obsidian 8080
-curl -X PUT localhost:8080/api/v1/routes/lobby.example.com -d '{"backend": "lobby.minecraft.svc.cluster.local:25565"}'
+curl -X PUT localhost:8080/api/v1/routes/srv3.example.com -d '{"backend": "srv3.minecraft.svc.cluster.local:25565"}'
 ```
 
 Routes added through the API are kept in memory only: after a restart, a pod starts from the values again. With more than
