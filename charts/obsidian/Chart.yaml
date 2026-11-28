@@ -1,0 +1,21 @@
+apiVersion: v2
+name: obsidian
+description: Obsidian, a Minecraft router. Sends players to the right server by the hostname they connect with, on HAProxy.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.25.0-0"
+home: https://github.com/kobblestoneio/obsidian
+sources:
+  - https://github.com/kobblestoneio/obsidian
+  - https://github.com/kobblestoneio/charts
+keywords:
+  - minecraft
+  - router
+  - proxy
+  - haproxy
+  - mc-router
+  - kobblestone
+annotations:
+  artifacthub.io/license: Apache-2.0
+  artifacthub.io/prerelease: "true"

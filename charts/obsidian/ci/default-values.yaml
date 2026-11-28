@@ -1,0 +1,18 @@
+# Values for chart-testing (ct install): kind has no load balancer, so `helm install --wait` would never finish.
+service:
+  type: ClusterIP
+routes:
+  survival.example.com: survival.default.svc.cluster.local:25565
+defaultRoute: lobby.default.svc.cluster.local:25565
+api:
+  auth:
+    enabled: true
+webhooks:
+  - id: test
+    url: http://receiver.default.svc.cluster.local/hook
+    logins_only: true
+networkPolicy:
+  enabled: true
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 0

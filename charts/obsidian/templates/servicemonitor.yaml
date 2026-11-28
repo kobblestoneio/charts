@@ -1,0 +1,35 @@
+{{- if .Values.metrics.serviceMonitor.enabled }}
+{{- if not .Values.apiService.enabled }}
+{{- fail "metrics.serviceMonitor.enabled needs apiService.enabled" }}
+{{- end }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "obsidian.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "obsidian.labels" . | nindent 4 }}
+    {{- with .Values.metrics.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "obsidian.selectorLabels" . | nindent 6 }}
+      obsidian.kobblestone.io/service: api
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace }}
+  endpoints:
+    - port: api
+      path: /metrics
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+      scrapeTimeout: {{ .Values.metrics.serviceMonitor.scrapeTimeout }}
+      {{- if .Values.api.auth.enabled }}
+      authorization:
+        type: Bearer
+        credentials:
+          name: {{ include "obsidian.tokenSecretName" . }}
+          key: {{ .Values.api.auth.secretKey }}
+      {{- end }}
+{{- end }}

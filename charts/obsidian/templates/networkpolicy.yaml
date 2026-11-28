@@ -1,0 +1,28 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "obsidian.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "obsidian.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "obsidian.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    # Players, from anywhere.
+    - ports:
+        - port: minecraft
+          protocol: TCP
+    {{- with .Values.networkPolicy.apiFrom }}
+    # The REST API and metrics, only from these peers.
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
+        - port: api
+          protocol: TCP
+    {{- end }}
+{{- end }}

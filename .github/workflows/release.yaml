@@ -64,6 +64,7 @@ jobs:
           echo "dir=$chart_dir" >> "$GITHUB_OUTPUT"
 
       - name: Check CRDs and RBAC against the operator release
+        if: steps.chart.outputs.name == 'kobblestone'
         run: CHART="${{ steps.chart.outputs.dir }}" bash hack/sync-operator.sh --check
 
       - name: Lint and package

@@ -1,0 +1,210 @@
+# Default values for the Obsidian chart.
+
+# -- Override the chart name used in resource names.
+nameOverride: ""
+# -- Override the full name of all resources.
+fullnameOverride: ""
+
+image:
+  repository: ghcr.io/kobblestoneio/obsidian
+  # -- Image tag. Defaults to the chart's appVersion.
+  tag: ""
+  # -- Image digest. Takes precedence over the tag when set (e.g. sha256:...).
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# -- Number of Obsidian pods. Every pod starts with `routes` and `defaultRoute`; changes made through the REST API
+# reach only the pod that received them, so use more than one replica only when routes come from these values.
+replicaCount: 1
+
+# -- Routes as `hostname: backend`. A backend is `host[:port]` (port 25565 by default). Use fully qualified names for
+# Services, e.g. `survival.minecraft.svc.cluster.local`: search domains are not applied. Changing routes here restarts
+# the pods; to change routes without a restart, use the REST API.
+routes: {}
+#  survival.example.com: survival.minecraft.svc.cluster.local:25565
+#  creative.example.com: creative.minecraft.svc.cluster.local:25565
+
+# -- Backend for players whose hostname has no route. Without it, those connections are closed.
+defaultRoute: ""
+
+api:
+  # -- Port of the REST API, `/metrics` and `/healthz`. The API is always enabled: the probes use `/healthz`.
+  port: 8080
+  # -- Serve the mc-router compatible endpoints (`/routes`, `/defaultRoute`) next to `/api/v1`.
+  mcRouterCompat: true
+  auth:
+    # -- Require a bearer token (`Authorization: Bearer <token>`) for the REST API and `/metrics`.
+    enabled: false
+    # -- Secret with the token. When empty, the chart creates one with a random token, kept across upgrades.
+    existingSecret: ""
+    # -- Key of the token in the Secret.
+    secretKey: token
+
+proxyProtocol:
+  # -- Expect a PROXY protocol header from clients, e.g. from a load balancer that sends one.
+  receive: false
+  # -- Addresses or CIDRs allowed to send a PROXY header. Empty allows all.
+  trustedProxies: []
+  # -- Send a PROXY protocol v2 header to backends, so servers see the player's real address.
+  send: false
+
+# -- Webhooks to create at startup, in the format of `--webhooks-file`. Stored in a Secret, since headers often hold
+# credentials. See https://github.com/kobblestoneio/obsidian/blob/main/docs/webhooks.md
+webhooks: []
+#  - id: stats
+#    url: https://hooks.example.com/minecraft
+#    logins_only: true
+
+# -- Existing Secret with a webhooks file (`{"webhooks": [...]}`) under the key `webhooks.json`. Replaces `webhooks`.
+webhooksExistingSecret: ""
+
+# -- Time connected players get on shutdown before they are disconnected. Keep it below
+# `terminationGracePeriodSeconds`.
+shutdownTimeout: 30s
+
+# -- Further command line flags, e.g. `--connection-rate-limit=50` or `--clients-to-deny=203.0.113.0/24`.
+# See https://github.com/kobblestoneio/obsidian/blob/main/docs/configuration.md
+extraArgs: []
+
+# -- Extra environment variables for the Obsidian container.
+extraEnv: []
+
+service:
+  # -- Service for players. LoadBalancer gives Obsidian an external address; use NodePort or ClusterIP otherwise.
+  type: LoadBalancer
+  port: 25565
+  # -- Node port when the type is NodePort or LoadBalancer. Empty picks one.
+  nodePort: ""
+  # -- `Local` keeps the player's real address (needed for `--clients-to-allow`/`--clients-to-deny` and logs) and only
+  # sends traffic to nodes running Obsidian. Empty uses the Kubernetes default (`Cluster`).
+  externalTrafficPolicy: ""
+  loadBalancerIP: ""
+  loadBalancerClass: ""
+  loadBalancerSourceRanges: []
+  annotations: {}
+  labels: {}
+
+apiService:
+  # -- Service for the REST API and metrics inside the cluster. Never expose it to the internet: whoever reaches the
+  # API decides where players are sent.
+  enabled: true
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+  labels: {}
+
+metrics:
+  serviceMonitor:
+    # -- Create a Prometheus Operator ServiceMonitor for `/metrics`. Needs `apiService.enabled`.
+    enabled: false
+    interval: 30s
+    scrapeTimeout: 10s
+    # -- Extra labels, e.g. the one your Prometheus selects ServiceMonitors by.
+    labels: {}
+
+networkPolicy:
+  # -- Create a NetworkPolicy: the Minecraft port is open to everyone, the API port only to `apiFrom`.
+  enabled: false
+  # -- Peers (NetworkPolicyPeer) allowed to reach the API port, e.g. your route manager and Prometheus.
+  apiFrom: []
+  #  - namespaceSelector:
+  #      matchLabels:
+  #        kubernetes.io/metadata.name: monitoring
+
+autoscaling:
+  # -- Create a HorizontalPodAutoscaler; `replicaCount` is then ignored. Like more than one replica, this suits only
+  # routes from `routes` and `defaultRoute`: a route change through the API reaches a single pod, and pods added
+  # later start without it. Players on a pod that is scaled down get `shutdownTimeout` before they are disconnected.
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  # -- Target average CPU use, in percent of `resources.requests.cpu`. Empty disables the CPU metric.
+  targetCPUUtilizationPercentage: 80
+  # -- Target average memory use, in percent of `resources.requests.memory`. Empty disables the memory metric.
+  targetMemoryUtilizationPercentage: ""
+  # -- Further metrics (HPA `MetricSpec`), e.g. players per pod from a custom metrics adapter.
+  metrics: []
+  # -- Scaling behavior. The default removes at most one pod per 5 minutes, so few players are disconnected at once.
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 300
+
+podDisruptionBudget:
+  # -- Create a PodDisruptionBudget. With one replica, `minAvailable: 1` blocks node drains.
+  enabled: false
+  minAvailable: 1
+  # maxUnavailable: 1
+
+serviceAccount:
+  # -- Create a ServiceAccount. Obsidian does not use the Kubernetes API.
+  create: true
+  # -- Name of the ServiceAccount. Generated from the full name if empty.
+  name: ""
+  annotations: {}
+  automount: false
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    # HAProxy uses one thread per CPU of the limit (rounded up), and one thread without a limit.
+    cpu: "1"
+    memory: 256Mi
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  # The `haproxy` user of the image.
+  runAsUser: 99
+  runAsGroup: 99
+  fsGroup: 99
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: api
+  periodSeconds: 10
+  failureThreshold: 6
+readinessProbe:
+  httpGet:
+    path: /healthz
+    port: api
+  periodSeconds: 5
+  failureThreshold: 2
+
+# -- Rolling updates start the new pod first; the old one then drains its players for `shutdownTimeout`.
+updateStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+
+# -- Extra volumes and mounts for the Obsidian pod.
+extraVolumes: []
+extraVolumeMounts: []
+
+terminationGracePeriodSeconds: 45
+revisionHistoryLimit: 3
+priorityClassName: ""
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []

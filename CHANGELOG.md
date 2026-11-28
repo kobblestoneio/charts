@@ -1,5 +1,15 @@
 # Changelog
 
+## obsidian 0.1.0
+
+Obsidian version: `0.1.0`
+
+- New chart for [Obsidian](https://github.com/kobblestoneio/obsidian), a hostname-based Minecraft router on HAProxy:
+  routes and a default route from values, a `LoadBalancer` Service for players and a `ClusterIP` Service for the REST
+  API and metrics, an optional API token (generated and kept across upgrades, or from an existing Secret), webhooks
+  from values or an existing Secret, PROXY protocol settings, and optional NetworkPolicy, PodDisruptionBudget,
+  HorizontalPodAutoscaler and ServiceMonitor. Runs as non-root with a read-only root filesystem.
+
 ## kobblestone 0.3.1
 
 Operator version: `0.4.1`

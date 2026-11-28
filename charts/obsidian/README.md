@@ -1,0 +1,110 @@
+# Obsidian Helm chart
+
+Installs [Obsidian](https://github.com/kobblestoneio/obsidian), a Minecraft router: players connect to one address, and
+Obsidian sends each one to the right server based on the hostname they connected with. Player traffic is handled by
+HAProxy; routes come from the chart's values and can be changed at runtime through a REST API.
+
+> [!NOTE]
+> Obsidian is in early development (v0.x). Flags and the REST API may still change between minor versions.
+
+## Install
+
+```yaml
+# values.yaml
+routes:
+  survival.example.com: survival.minecraft.svc.cluster.local:25565
+  creative.example.com: creative.minecraft.svc.cluster.local:25565
+defaultRoute: lobby.minecraft.svc.cluster.local:25565
+```
+
+```sh
+helm repo add kobblestone https://kobblestoneio.github.io/charts
+helm repo update
+helm install obsidian kobblestone/obsidian --namespace obsidian --create-namespace -f values.yaml
+```
+
+Or straight from the OCI registry:
+
+```sh
+helm install obsidian oci://ghcr.io/kobblestoneio/charts/obsidian --namespace obsidian --create-namespace -f values.yaml
+```
+
+The players' Service is a `LoadBalancer` on port 25565 by default. Point your hostnames' DNS records at its external
+address.
+
+Backends are `host[:port]`. Use fully qualified Service names (`<service>.<namespace>.svc.cluster.local`): Obsidian
+does not apply DNS search domains.
+
+## Routes
+
+Routes in `routes` and `defaultRoute` are passed to Obsidian at startup, so changing them with `helm upgrade` rolls the
+pod: the new pod starts first, then the old one gives its connected players `shutdownTimeout` (30s) before closing their
+connections.
+
+To change routes without a restart, use the REST API on the `<release>-api` Service:
+
+```sh
+kubectl -n obsidian port-forward deploy/obsidian-obsidian 8080
+curl -X PUT localhost:8080/api/v1/routes/lobby.example.com -d '{"backend": "lobby.minecraft.svc.cluster.local:25565"}'
+```
+
+Routes added through the API are kept in memory only: after a restart, a pod starts from the values again. With more than
+one replica, an API call reaches only one of the pods, so use more than one replica only with routes from values.
+
+## Autoscaling
+
+`autoscaling.enabled: true` creates a HorizontalPodAutoscaler (`autoscaling/v2`) between `minReplicas` and
+`maxReplicas`, scaling on CPU (`targetCPUUtilizationPercentage`, 80% of `resources.requests.cpu` by default), memory
+or your own `metrics`. It needs the metrics server in the cluster. As with several replicas, take routes from values:
+pods the autoscaler adds start without routes added through the API.
+
+Each pod removed by a scale-down disconnects its players after `shutdownTimeout`. The default `behavior` therefore
+removes at most one pod per 5 minutes.
+
+## mc-router compatibility
+
+Obsidian also serves mc-router's REST API, so tools written for mc-router can manage it (`api.mcRouterCompat`).
+
+## Securing the API
+
+Whoever can use the API decides which server players are sent to. The `<release>-api` Service is `ClusterIP` and should
+never be exposed to the internet. On top of that:
+
+- `api.auth.enabled: true` requires a bearer token for the API and `/metrics`. The chart creates a Secret
+  `<release>-api-token` with a random token and keeps it across upgrades, or uses `api.auth.existingSecret`.
+- `networkPolicy.enabled: true` opens the Minecraft port to everyone and the API port only to the peers in
+  `networkPolicy.apiFrom`. With an empty `apiFrom`, nothing but the kubelet's probes reaches the API.
+
+## Real player addresses
+
+By default, Kubernetes may send players' connections through another node first, and Obsidian sees that node's address
+instead of the player's. To keep the real address, for logs, `--clients-to-allow`/`--clients-to-deny` and the servers,
+either:
+
+- set `service.externalTrafficPolicy: Local`, or
+- have your load balancer send the PROXY protocol and set `proxyProtocol.receive: true` (and `trustedProxies`).
+
+With `proxyProtocol.send: true`, Obsidian passes the address on to the servers. They have to accept the PROXY protocol
+then (on Paper: `proxies.proxy-protocol: true`).
+
+## Webhooks and metrics
+
+`webhooks` creates webhooks at startup, for player connections and route changes. They are stored in a Secret, since
+headers often hold credentials; `webhooksExistingSecret` uses your own Secret with a `webhooks.json` key instead. See
+[webhooks](https://github.com/kobblestoneio/obsidian/blob/main/docs/webhooks.md).
+
+Prometheus metrics are at `/metrics` on the API port. `metrics.serviceMonitor.enabled: true` creates a ServiceMonitor
+for the Prometheus Operator, with the API token when `api.auth.enabled` is on.
+
+## Other options
+
+Every [Obsidian flag](https://github.com/kobblestoneio/obsidian/blob/main/docs/configuration.md) not covered by a value
+can be passed through `extraArgs`, e.g. `--connection-rate-limit=50`. HAProxy uses one worker thread per CPU of the
+container's limit (`resources.limits.cpu`, rounded up).
+
+See [values.yaml](values.yaml) for all values.
+
+## Using Obsidian with Kobblestone
+
+The [Kobblestone](https://kobblestone.io) operator runs its own routers (`Router` resources) and does not need this
+chart. Use the chart to run Obsidian on its own, in front of any Minecraft servers.

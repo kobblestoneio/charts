@@ -1,0 +1,170 @@
+{{- $webhooksSecret := include "obsidian.webhooksSecretName" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "obsidian.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "obsidian.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  {{- with .Values.updateStrategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "obsidian.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "obsidian.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- $checksum := and .Values.webhooks (not .Values.webhooksExistingSecret) }}
+      {{- if or $checksum .Values.podAnnotations }}
+      annotations:
+        {{- if $checksum }}
+        checksum/webhooks: {{ include (print $.Template.BasePath "/secret-webhooks.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "obsidian.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      containers:
+        - name: obsidian
+          image: {{ include "obsidian.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          args:
+            - --port=25565
+            - --api-binding=:{{ .Values.api.port }}
+            - --mc-router-api={{ .Values.api.mcRouterCompat }}
+            - --shutdown-timeout={{ .Values.shutdownTimeout }}
+            {{- with include "obsidian.mapping" . }}
+            - --mapping={{ . }}
+            {{- end }}
+            {{- with .Values.defaultRoute }}
+            - --default={{ . }}
+            {{- end }}
+            {{- if .Values.api.auth.enabled }}
+            - --api-token-file=/etc/obsidian/api-token/{{ .Values.api.auth.secretKey }}
+            {{- end }}
+            {{- if $webhooksSecret }}
+            - --webhooks-file=/etc/obsidian/webhooks/webhooks.json
+            {{- end }}
+            {{- if .Values.proxyProtocol.receive }}
+            - --receive-proxy-protocol
+            {{- with .Values.proxyProtocol.trustedProxies }}
+            - --trusted-proxies={{ join "," . }}
+            {{- end }}
+            {{- end }}
+            {{- if .Values.proxyProtocol.send }}
+            - --use-proxy-protocol
+            {{- end }}
+            {{- range .Values.extraArgs }}
+            - {{ . | quote }}
+            {{- end }}
+          {{- with .Values.extraEnv }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: minecraft
+              containerPort: 25565
+              protocol: TCP
+            - name: api
+              containerPort: {{ .Values.api.port }}
+              protocol: TCP
+          {{- with .Values.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: run
+              mountPath: /run/obsidian
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.api.auth.enabled }}
+            - name: api-token
+              mountPath: /etc/obsidian/api-token
+              readOnly: true
+            {{- end }}
+            {{- if $webhooksSecret }}
+            - name: webhooks
+              mountPath: /etc/obsidian/webhooks
+              readOnly: true
+            {{- end }}
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: run
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+        {{- if .Values.api.auth.enabled }}
+        - name: api-token
+          secret:
+            secretName: {{ include "obsidian.tokenSecretName" . }}
+        {{- end }}
+        {{- if $webhooksSecret }}
+        - name: webhooks
+          secret:
+            secretName: {{ $webhooksSecret }}
+            items:
+              - key: webhooks.json
+                path: webhooks.json
+        {{- end }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

@@ -1,0 +1,26 @@
+{{- if .Values.apiService.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "obsidian.fullname" . }}-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "obsidian.labels" . | nindent 4 }}
+    obsidian.kobblestone.io/service: api
+    {{- with .Values.apiService.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with .Values.apiService.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.apiService.type }}
+  ports:
+    - name: api
+      port: {{ .Values.apiService.port }}
+      targetPort: api
+      protocol: TCP
+  selector:
+    {{- include "obsidian.selectorLabels" . | nindent 4 }}
+{{- end }}

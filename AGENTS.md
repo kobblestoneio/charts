@@ -1,9 +1,18 @@
 # Kobblestone Helm charts
 
-Helm chart for the Kobblestone operator (`github.com/kobblestoneio/kobblestone`), in `charts/kobblestone`. Changes are
-recorded in `CHANGELOG.md`; CI (`.github/workflows`) runs chart-testing (`ct.yaml`) and releases.
+Helm charts for the Kobblestone operator (`github.com/kobblestoneio/kobblestone`), in `charts/kobblestone`, and for
+Obsidian (`github.com/kobblestoneio/obsidian`, a Minecraft router), in `charts/obsidian`. Changes are recorded in
+`CHANGELOG.md`; CI (`.github/workflows`) runs chart-testing (`ct.yaml`) and releases.
 
-## CRDs and RBAC
+## obsidian chart
+
+- Obsidian is configured by flags only; `templates/deployment.yaml` builds them from values. Flag reference:
+  `docs/configuration.md` in the obsidian repo. The API (`--api-binding`) is always on, since the probes use `/healthz`.
+- The image runs as the `haproxy` user (uid 99) and needs writable `/run/obsidian` (emptyDir) for its generated config.
+- `ci/default-values.yaml` uses a `ClusterIP` Service: kind has no load balancer, and `ct install` waits for one.
+  CI pulls `ghcr.io/kobblestoneio/obsidian:<appVersion>`, so that image must be published before the chart PR.
+
+## CRDs and RBAC (kobblestone chart)
 
 - `files/crds/*.yaml` and `files/rbac/operator-role.yaml` are **not edited by hand**. Sync them from the operator release
   named by `appVersion` in `Chart.yaml`, with `hack/sync-operator.sh`. CI runs `hack/sync-operator.sh --check`.

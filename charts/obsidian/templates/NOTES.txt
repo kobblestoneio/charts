@@ -1,0 +1,46 @@
+Obsidian {{ .Chart.AppVersion }} is installed in namespace {{ .Release.Namespace }}.
+{{- $svc := include "obsidian.fullname" . }}
+
+Players connect to the Service {{ $svc }} on port {{ .Values.service.port }}.
+{{- if eq .Values.service.type "LoadBalancer" }}
+Its external address, where your hostnames' DNS records should point:
+
+  kubectl -n {{ .Release.Namespace }} get service {{ $svc }} -o jsonpath='{.status.loadBalancer.ingress[0]}'
+{{- end }}
+{{- if .Values.routes }}
+
+Routes:
+{{- range $host, $backend := .Values.routes }}
+  {{ $host }} -> {{ $backend }}
+{{- end }}
+{{- else }}
+
+No routes are configured: set `routes` in your values, or add them through the REST API.
+{{- end }}
+{{- with .Values.defaultRoute }}
+  any other hostname -> {{ . }}
+{{- end }}
+
+Use the REST API{{ if .Values.apiService.enabled }} at http://{{ $svc }}-api.{{ .Release.Namespace }}.svc:{{ .Values.apiService.port }}{{ end }}, e.g. through a port-forward:
+
+  kubectl -n {{ .Release.Namespace }} port-forward deploy/{{ $svc }} {{ .Values.api.port }}
+{{- if .Values.api.auth.enabled }}
+  TOKEN=$(kubectl -n {{ .Release.Namespace }} get secret {{ include "obsidian.tokenSecretName" . }} -o jsonpath='{.data.{{ .Values.api.auth.secretKey }}}' | base64 -d)
+  curl -H "Authorization: Bearer $TOKEN" localhost:{{ .Values.api.port }}/api/v1/routes
+{{- else }}
+  curl localhost:{{ .Values.api.port }}/api/v1/routes
+
+The API has no authentication. Whoever reaches it decides where players are sent: keep it inside the cluster,
+restrict it with `networkPolicy`, or set `api.auth.enabled`.
+{{- end }}
+{{- if .Values.autoscaling.enabled }}
+
+Note: with autoscaling ({{ .Values.autoscaling.minReplicas }}-{{ .Values.autoscaling.maxReplicas }} replicas), a route change through the API reaches only one pod,
+and pods added later start without it. Configure routes with `routes` and `defaultRoute` instead.
+{{- else if gt (int .Values.replicaCount) 1 }}
+
+Note: with {{ .Values.replicaCount }} replicas, a route change through the API reaches only one pod. Configure
+routes with `routes` and `defaultRoute` instead.
+{{- end }}
+
+Docs: https://github.com/kobblestoneio/obsidian
