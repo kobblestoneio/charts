@@ -372,6 +372,32 @@ entries:
       artifacthub.io/license: Apache-2.0
       artifacthub.io/prerelease: "true"
     apiVersion: v2
+    appVersion: 0.2.0
+    created: "2026-11-28T22:47:02.531272305Z"
+    description: Obsidian, a Minecraft router. Sends players to the right server by
+      the hostname they connect with, on HAProxy.
+    digest: c591eec12ed63e6f5d59b502dc3204726d457f9555dd17dd2dd5a8bf90d8f5ac
+    home: https://github.com/kobblestoneio/obsidian
+    keywords:
+    - minecraft
+    - router
+    - proxy
+    - haproxy
+    - mc-router
+    - kobblestone
+    kubeVersion: '>=1.25.0-0'
+    name: obsidian
+    sources:
+    - https://github.com/kobblestoneio/obsidian
+    - https://github.com/kobblestoneio/charts
+    type: application
+    urls:
+    - https://github.com/kobblestoneio/charts/releases/download/obsidian-0.2.0/obsidian-0.2.0.tgz
+    version: 0.2.0
+  - annotations:
+      artifacthub.io/license: Apache-2.0
+      artifacthub.io/prerelease: "true"
+    apiVersion: v2
     appVersion: 0.1.0
     created: "2026-11-28T18:57:01.63773254Z"
     description: Obsidian, a Minecraft router. Sends players to the right server by
@@ -394,4 +420,4 @@ entries:
     urls:
     - https://github.com/kobblestoneio/charts/releases/download/obsidian-0.1.0/obsidian-0.1.0.tgz
     version: 0.1.0
-generated: "2026-11-28T18:57:01.63658677Z"
+generated: "2026-11-28T22:47:02.528842303Z"
