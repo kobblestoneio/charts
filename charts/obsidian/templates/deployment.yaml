@@ -80,6 +80,9 @@ spec:
             {{- if $webhooksSecret }}
             - --webhooks-file=/etc/obsidian/webhooks/webhooks.json
             {{- end }}
+            {{- with .Values.offlineMotd }}
+            - {{ printf "--offline-motd=%s" . | quote }}
+            {{- end }}
             {{- if .Values.providers }}
             - --providers-config=/etc/obsidian/providers/providers.json
             {{- end }}

@@ -94,6 +94,11 @@ webhooks: []
 # -- Existing Secret with a webhooks file (`{"webhooks": [...]}`) under the key `webhooks.json`. Replaces `webhooks`.
 webhooksExistingSecret: ""
 
+# -- Server list text for routes whose server is not up (`--offline-motd`), unless a route has its own
+# `offline_motd`. Empty: only routes with the `wake` option show one. See
+# https://github.com/kobblestoneio/obsidian/blob/main/docs/sleep.md#offline-motd
+offlineMotd: ""
+
 # -- Time connected players get on shutdown before they are disconnected. Keep it below
 # `terminationGracePeriodSeconds`.
 shutdownTimeout: 30s

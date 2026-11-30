@@ -1,5 +1,14 @@
 # Changelog
 
+## obsidian 0.3.0
+
+Obsidian version: `0.3.0`
+
+- Update Obsidian to [v0.3.0](https://github.com/kobblestoneio/obsidian/blob/main/CHANGELOG.md#v030): route options
+  for sleep and wake through webhooks, and an offline MOTD while a server is down.
+- Add `offlineMotd` (`--offline-motd`): the server list text for routes whose server is not up, unless a route has its
+  own.
+
 ## obsidian 0.2.0
 
 Obsidian version: `0.2.0`

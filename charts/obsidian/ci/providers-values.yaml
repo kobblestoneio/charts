@@ -13,3 +13,8 @@ files:
   routes.json:
     routes:
       srv1.example.com: srv1.default.svc.cluster.local:25565
+      srv2.example.com:
+        backend: srv2.default.svc.cluster.local:25565
+        wake: {hold: 30s}
+        offline_motd: "srv2: starting"
+offlineMotd: "Offline, check back later"

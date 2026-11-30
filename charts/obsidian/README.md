@@ -100,6 +100,38 @@ Install the release in the Router's namespace, or set `kobblestone.namespace`. N
 only accept connections from Kobblestone's own Routers, Networks and Bots, so this Obsidian can read the Routes but
 players can't reach those servers through it.
 
+## Sleep, wake and offline MOTD
+
+[Route options](https://github.com/kobblestoneio/obsidian/blob/main/docs/sleep.md) can stop idle servers and start
+them when a player joins, through webhooks you receive, and show a server list text while a server is down. Routes
+with options come from providers, e.g. a file from `files`:
+
+```yaml
+providers:
+  - type: api
+  - name: gitops
+    type: file
+    file:
+      path: /etc/obsidian/files/routes.json
+files:
+  routes.json:
+    routes:
+      srv1.example.com:
+        backend: srv1.minecraft.svc.cluster.local:25565
+        sleep: {after: 15m}          # sends route.idle after 15 minutes without players
+        wake: {hold: 30s}            # sends route.wake and holds joining players until the server answers
+      srv2.example.com:
+        backend: srv2.minecraft.svc.cluster.local:25565
+        offline_motd: "srv2: back after maintenance"
+offlineMotd: "Offline, check back later"   # for routes without their own text
+webhooks:
+  - id: sleep
+    url: https://receiver.example.com/obsidian
+    events: [route.idle, route.wake]
+```
+
+`route.idle` and `route.wake` exist only in the `obsidian` format (the default) and must be listed in `events`.
+
 ## Autoscaling
 
 `autoscaling.enabled: true` creates a HorizontalPodAutoscaler (`autoscaling/v2`) between `minReplicas` and
